@@ -1,0 +1,19 @@
+# Private reference screenshots, raw source maps, and local build caches
+Radomlje-Jasen/
+map-data/raw/
+topo-table.pdf
+tools/
+
+# Secrets & local environment files
+.env
+.env.*
+*.key
+*.pem
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/

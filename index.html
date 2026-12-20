@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TopoRun — Slovenian DTK 25 Orienteering Simulator</title>
+  <link rel="stylesheet" href="src/styles.css" />
+  <!-- Three.js (UMD build works on both http://localhost and direct file:// open) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/three@0.147.0/build/three.min.js';document.head.appendChild(s);"></script>
+</head>
+<body>
+
+  <!-- ========== SCREEN 1: INTERACTIVE DTK 25 COURSE PLANNER ========== -->
+  <section id="planner-screen">
+    <aside class="planner-sidebar">
+      <div class="brand-header">
+        <h1>TopoRun <span class="tag">DTK 25</span></h1>
+        <div class="brand-sub">Radomlje → Jasen • Slovenian Forest Orienteering</div>
+      </div>
+
+      <div class="card-box">
+        <div class="section-label">Course Preset</div>
+        <select id="preset-select" class="planner-select">
+          <option value="radomlje-jasen-blank">Radomlje → Jasen (Place Your Own Controls)</option>
+          <option value="radomlje-jasen-classic">Radomlje → Jasen Classic (4 Controls)</option>
+          <option value="powerline-challenge">Powerline &amp; Ridge Challenge (5 Controls)</option>
+          <option value="rova-forest-sprint">Quick Forest Sprint: Rova → Žiški vrh → Jasen</option>
+        </select>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-pill"><div id="stat-dist" class="val">0.00 km</div><div class="lbl">Straight Dist</div></div>
+        <div class="stat-pill"><div id="stat-climb" class="val">+0 m</div><div class="lbl">Est. Climb</div></div>
+        <div class="stat-pill"><div id="stat-controls" class="val">0</div><div class="lbl">Controls</div></div>
+      </div>
+
+      <div class="card-box">
+        <div class="section-label">Difficulty Mode</div>
+        <div class="diff-group">
+          <button class="diff-btn" data-diff="easy">Easy</button>
+          <button class="diff-btn active" data-diff="standard">Standard</button>
+          <button class="diff-btn" data-diff="pro">Pro</button>
+        </div>
+        <div id="diff-desc"></div>
+      </div>
+
+      <div class="card-box">
+        <div class="section-label">Course Points (Drag on Map to Move)</div>
+        <div id="point-list" class="point-list"></div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button id="btn-clear-controls" class="btn-secondary">Clear Controls</button>
+          <button id="btn-reset-view" class="btn-secondary">Fit Map</button>
+        </div>
+      </div>
+
+      <label class="toggle-line">
+        <input type="checkbox" id="toggle-ecology" />
+        <span>Preview ecology &amp; unmapped layers (spoilers)</span>
+      </label>
+
+      <button id="btn-start-run" class="btn-start">▶ START DAYTIME RUN</button>
+    </aside>
+
+    <div class="planner-map-wrap">
+      <canvas id="planner-canvas"></canvas>
+      <div class="map-tip-bar">
+        <div class="tip-pill"><strong>Click</strong> map to add Control • <strong>Drag</strong> point to move • <strong>Right-Click</strong> point to delete • <strong>Scroll</strong> to zoom</div>
+        <div id="cursor-readout" class="tip-pill">Move cursor over DTK 25 map</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SCREEN 2: FIRST-PERSON 3D ORIENTEERING RUN ========== -->
+  <section id="game-screen" class="hidden">
+    <div id="viewport-3d"></div>
+    <div id="brush-vignette"></div>
+
+    <div class="hud-top">
+      <div class="hud-cluster">
+        <span id="hud-diff-badge">STANDARD</span>
+        <span id="hud-timer">00:00</span>
+        <span id="hud-next">Next: Control 1</span>
+      </div>
+      <div class="hud-cluster">
+        <button id="btn-speed-mode" class="hud-btn">Speed: 1× (V)</button>
+        <button id="btn-test-gps" class="hud-btn">GPS Dot: ON (P)</button>
+        <button id="btn-auto-orient" class="hud-btn">Map: North Up (T)</button>
+        <button id="btn-gps-peek" class="hud-btn">GPS Peek +30s (G)</button>
+        <button id="btn-piano" class="hud-btn">Piano: ON (L)</button>
+        <button id="btn-mute" class="hud-btn">Audio: ON</button>
+        <button id="btn-quit-run" class="hud-btn">Course Planner</button>
+      </div>
+    </div>
+
+    <div id="hud-toast"></div>
+    <div id="hud-lock-hint">Click anywhere in the woods to lock mouse look • ESC to unlock</div>
+
+    <!-- Held DTK 25 Map & Transparent Magnetic Compass -->
+    <div id="held-map-overlay">
+      <div class="map-sheet-frame">
+        <canvas id="held-map-canvas" width="270" height="205"></canvas>
+        <div class="map-caption">DTK 25 • Hold RMB / Press M to Read • Q/E Rotate • Scroll Zoom</div>
+      </div>
+      <canvas id="held-compass-canvas" width="150" height="175"></canvas>
+    </div>
+
+    <div class="hud-bottom-right">
+      <div id="hud-surface">Open Meadow</div>
+      <div id="hud-elev">330 m ASL</div>
+      <div class="stamina-bar"><div id="hud-stamina-fill"></div></div>
+      <div class="keys-mini">
+        <b>WASD</b> Run • <b>Shift</b> Sprint • <b>V</b> Speed 1×/2×/4×<br/>
+        <b>M / RMB</b> Raise Map • <b>P</b> GPS Dot • <b>Q/E</b> Rotate
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SCREEN 3: POST-RUN ROUTE & SPLIT SUMMARY ========== -->
+  <section id="summary-screen" class="hidden">
+    <div class="summary-container">
+      <div class="summary-header">
+        <div>
+          <h2>Course Complete! — Radomlje to Jasen</h2>
+          <div class="brand-sub">Your actual GPS route plotted over the DTK 25 map (Green = fast, Amber = forest, Red = slow thorns/climb)</div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-retry-course" class="btn-secondary">Run Again</button>
+          <button id="btn-back-planner" class="btn-start" style="padding:9px 16px;margin:0;font-size:13px;">Edit Course</button>
+        </div>
+      </div>
+
+      <div id="summary-stats" class="summary-stats"></div>
+      <canvas id="summary-canvas"></canvas>
+
+      <table class="splits-table">
+        <thead>
+          <tr><th>Leg</th><th>Leg Time</th><th>Total Time</th><th>Distance Run (Straight)</th></tr>
+        </thead>
+        <tbody id="summary-splits"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Data & Application Modules -->
+  <script src="map-data/world_data.js"></script>
+  <script src="src/world/terrainData.js"></script>
+  <script src="src/audio/soundEngine.js"></script>
+  <script src="src/world/buildingFactory.js"></script>
+  <script src="src/world/symbolFactory.js"></script>
+  <script src="src/world/waterSystem.js"></script>
+  <script src="src/world/skyEnvironment.js"></script>
+  <script src="src/world/forestEngine.js"></script>
+  <script src="src/planner/coursePlanner.js"></script>
+  <script src="src/gameplay/runnerController.js"></script>
+  <script src="src/gameplay/mapCompassUI.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
